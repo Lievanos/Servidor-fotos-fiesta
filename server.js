@@ -60,9 +60,10 @@ async function putFile(name, buf, tries = 2) {
 const stores = {
   likes: { file: 'likes.json', def: {} },
   msgs: { file: 'mensajes.json', def: [] },
-  cuotas: { file: 'cuotas.json', def: {} } // { "<voter>": { n: fotos normales, r: fotos de retos } }
+  cuotas: { file: 'cuotas.json', def: {} } // { "<voter>": { n: fotos normales, r: fotos de retos, t: [números de reto completados] } }
 };
 Object.values(stores).forEach(s => { s.data = null; s.sha = null; s.timer = null; s.loading = null; });
+const cleanRetos = t => Array.isArray(t) ? [...new Set(t.filter(x => Number.isInteger(x) && x >= 0 && x < 100))].sort((a, b) => a - b) : [];
 
 async function ensure(s) {
   if (s.data !== null) return;
@@ -84,9 +85,9 @@ async function ensure(s) {
             if (Array.isArray(data[k])) data[k] = { heart: data[k] }; // formato anterior: solo me gusta
             else if (!data[k] || typeof data[k] !== 'object') delete data[k];
           } else { // cuotas
-            if (typeof data[k] === 'number') data[k] = { n: data[k], r: 0 }; // formato anterior: un número suelto
+            if (typeof data[k] === 'number') data[k] = { n: data[k], r: 0, t: [] }; // formato anterior: un número suelto
             else if (!data[k] || typeof data[k] !== 'object') delete data[k];
-            else data[k] = { n: +data[k].n || 0, r: +data[k].r || 0 };
+            else data[k] = { n: +data[k].n || 0, r: +data[k].r || 0, t: cleanRetos(data[k].t) };
           }
         }
       }
@@ -139,11 +140,11 @@ async function getNames() {
 
 app.get('/api/config', (req, res) => res.json({ name: PARTY_NAME, needsCode: !!ACCESS_CODE, retos: RETOS, maxFotos: MAX_FOTOS, maxRetos: MAX_RETOS }));
 
-const quotaOf = (q, voter) => { const u = q.data[voter]; return u && typeof u === 'object' ? u : { n: 0, r: 0 }; };
+const quotaOf = (q, voter) => { const u = q.data[voter]; return u && typeof u === 'object' ? { n: u.n || 0, r: u.r || 0, t: Array.isArray(u.t) ? u.t : [] } : { n: 0, r: 0, t: [] }; };
 app.get('/api/quota', async (req, res) => {
   const v = String(req.query.v || '');
   if (!/^[A-Za-z0-9-]{8,40}$/.test(v)) return res.sendStatus(400);
-  try { await ensure(stores.cuotas); const u = quotaOf(stores.cuotas, v); res.json({ used: u.n || 0, limit: MAX_FOTOS, retosUsed: u.r || 0, retosLimit: MAX_RETOS }); }
+  try { await ensure(stores.cuotas); const u = quotaOf(stores.cuotas, v); res.json({ used: u.n, limit: MAX_FOTOS, retosUsed: u.r, retosLimit: MAX_RETOS, retosDone: u.t }); }
   catch (e) { console.error(e.message); res.status(502).json({ error: 'github' }); }
 });
 
@@ -157,17 +158,19 @@ app.post('/api/upload', needCode, (req, res) => {
     const rt = /^\d{1,2}$/.test(req.body.reto || '') ? +req.body.reto : -1;
     const tag = rt >= 0 && rt < RETOS.length ? `_r${rt}` : '';
     const voter = /^[A-Za-z0-9-]{8,40}$/.test(req.body.voter || '') ? req.body.voter : '';
-    if (!voter) return res.status(400).json({ error: 'voter' }); // se pide también en retos, para poder aplicarles su tope
+    if (!voter) return res.status(400).json({ error: 'voter' }); // se pide también en retos, para aplicar su tope y saber cuáles completó
     const name = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${by}${tag}.${ext}`;
     try {
       await enqueue(async () => {
         if ((await getNames()).length >= MAX_TOTAL) throw Object.assign(new Error('lleno'), { lleno: true });
         const q = stores.cuotas; await ensure(q);
-        const u = q.data[voter] || (q.data[voter] = { n: 0, r: 0 });
-        if (tag) { // las fotos de retos van aparte del límite normal, pero tienen su propio tope
+        const u = q.data[voter] || (q.data[voter] = { n: 0, r: 0, t: [] });
+        if (!Array.isArray(u.t)) u.t = []; // por si el objeto venía de una versión anterior
+        if (tag) { // las fotos de retos van aparte del límite normal; cada reto se completa una sola vez
+          if (u.t.includes(rt)) throw Object.assign(new Error('reto_hecho'), { hecho: true });
           if ((u.r || 0) >= MAX_RETOS) throw Object.assign(new Error('limite_retos'), { retos: true });
           await putFile(name, f.buffer);
-          u.r = (u.r || 0) + 1;
+          u.r = (u.r || 0) + 1; u.t.push(rt); u.t.sort((a, b) => a - b);
         } else {
           if ((u.n || 0) >= MAX_FOTOS) throw Object.assign(new Error('limite'), { limite: true });
           await putFile(name, f.buffer);
@@ -178,6 +181,7 @@ app.post('/api/upload', needCode, (req, res) => {
       res.json({ ok: true, name });
     } catch (e) {
       if (e.limite) return res.status(403).json({ error: 'limite' });
+      if (e.hecho) return res.status(403).json({ error: 'reto_hecho' });
       if (e.retos) return res.status(403).json({ error: 'limite_retos' });
       if (e.lleno) return res.status(403).json({ error: 'lleno' });
       console.error(e.message); res.status(502).json({ error: 'github' });
