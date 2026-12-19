@@ -3,15 +3,21 @@ const multer = require('multer');
 const path = require('path');
 
 const { GITHUB_TOKEN, GITHUB_REPO, GITHUB_BRANCH = 'main', ACCESS_CODE = '', PARTY_NAME = 'Recuerdos de la fiesta',
-  RETOS: RETOS_ENV = '', MAX_FOTOS: MAX_FOTOS_ENV = '10', GITHUB_API_URL = 'https://api.github.com', PORT = 3000 } = process.env;
+  RETOS: RETOS_ENV = '', MAX_FOTOS: MAX_FOTOS_ENV = '10', MAX_RETOS: MAX_RETOS_ENV = '15', MAX_TOTAL: MAX_TOTAL_ENV = '900',
+  GITHUB_API_URL = 'https://api.github.com', PORT = 3000 } = process.env;
 if (!GITHUB_TOKEN || !GITHUB_REPO) { console.error('Faltan las variables GITHUB_TOKEN y GITHUB_REPO'); process.exit(1); }
 
+const intEnv = (v, def) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : def; };
+
 const RETOS = (RETOS_ENV ? RETOS_ENV.split('|') : [
-  '🎂 Selfie con el festejado', '🥂 Foto del brindis', '💃 Todos bailando', '📸 La mejor pose del grupo',
+  '🎂 Selfie con la festejada', '🥂 Foto del brindis', '💃 Todos bailando', '📸 La mejor pose del grupo',
   '🌟 La foto más divertida de la noche'
 ]).map(s => s.trim()).filter(Boolean).slice(0, 20);
 
-const MAX_FOTOS = Math.max(1, parseInt(MAX_FOTOS_ENV, 10) || 10); // fotos por invitado (los retos no cuentan)
+const MAX_FOTOS = Math.max(1, intEnv(MAX_FOTOS_ENV, 10));   // fotos normales por invitado
+const MAX_RETOS = Math.max(0, intEnv(MAX_RETOS_ENV, 15));   // fotos de retos por invitado (antes no tenían tope)
+const MAX_TOTAL = Math.max(10, intEnv(MAX_TOTAL_ENV, 900)); // tope global: GitHub solo lista 1000 archivos por carpeta
+const MAX_FILE_MB = 10;                                     // el navegador ya reduce las fotos a ~1 MB
 const BASE = `${GITHUB_API_URL}/repos/${GITHUB_REPO}/contents`;
 const API = `${BASE}/fotos`;
 const H = { Authorization: `Bearer ${GITHUB_TOKEN}`, 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'fiesta-fotos' };
@@ -20,7 +26,18 @@ const MIME = Object.fromEntries(Object.entries(EXT).map(([m, e]) => [e, m]));
 const NAME_RE = /^\d+_[a-z0-9]+_[A-Za-z0-9-]+(_r\d+)?\.(jpg|png|webp|gif|mp4|mov|webm)$/;
 
 const app = express();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
+app.disable('x-powered-by');
+app.use((req, res, next) => { // cabeceras de seguridad básicas, sin dependencias
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer', // evita que ?c=CLAVE se filtre en el Referer
+    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+  });
+  next();
+});
+app.use('/api', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE_MB * 1024 * 1024 } });
 app.use(express.static(path.join(__dirname, 'public')));
 
 const needCode = (req, res, next) => ACCESS_CODE && req.get('x-code') !== ACCESS_CODE ? res.status(401).json({ error: 'codigo' }) : next();
@@ -39,19 +56,46 @@ async function putFile(name, buf, tries = 2) {
   throw new Error(`GitHub ${r.status}: ${(await r.text()).slice(0, 200)}`);
 }
 
-// ---- Datos pequeños (me gusta y mensajes) guardados como JSON en la carpeta data/ del repositorio
-const stores = { likes: { file: 'likes.json', def: {} }, msgs: { file: 'mensajes.json', def: [] }, cuotas: { file: 'cuotas.json', def: {} } };
-Object.values(stores).forEach(s => { s.data = null; s.sha = null; s.timer = null; });
+// ---- Datos pequeños (me gusta, mensajes y cuotas) guardados como JSON en la carpeta data/ del repositorio
+const stores = {
+  likes: { file: 'likes.json', def: {} },
+  msgs: { file: 'mensajes.json', def: [] },
+  cuotas: { file: 'cuotas.json', def: {} } // { "<voter>": { n: fotos normales, r: fotos de retos } }
+};
+Object.values(stores).forEach(s => { s.data = null; s.sha = null; s.timer = null; s.loading = null; });
 
 async function ensure(s) {
   if (s.data !== null) return;
-  const r = await fetch(`${BASE}/data/${s.file}?ref=${GITHUB_BRANCH}`, { headers: H });
-  if (r.status === 404) { s.data = JSON.parse(JSON.stringify(s.def)); return; }
-  if (!r.ok) throw new Error('GitHub ' + r.status); // no sobrescribimos datos si no pudimos leerlos
-  const j = await r.json();
-  s.sha = j.sha; s.data = JSON.parse(Buffer.from(j.content, 'base64').toString('utf8'));
-  if (s === stores.likes) for (const n of Object.keys(s.data)) if (Array.isArray(s.data[n])) s.data[n] = { heart: s.data[n] }; // formato anterior: solo me gusta
+  if (!s.loading) {
+    s.loading = (async () => {
+      const r = await fetch(`${BASE}/data/${s.file}?ref=${GITHUB_BRANCH}`, { headers: H });
+      if (r.status === 404) { s.data = JSON.parse(JSON.stringify(s.def)); return; }
+      if (!r.ok) throw new Error('GitHub ' + r.status); // no sobrescribimos datos si no pudimos leerlos
+      const j = await r.json();
+      if (!j.content) throw new Error(`${s.file} pesa más de 1 MB o está vacío en la API de GitHub`);
+      let data = JSON.parse(Buffer.from(j.content, 'base64').toString('utf8'));
+      if (!data || typeof data !== 'object') data = JSON.parse(JSON.stringify(s.def));
+      if (s === stores.msgs) {
+        if (!Array.isArray(data)) data = [];
+      } else {
+        if (Array.isArray(data)) data = {};
+        for (const k of Object.keys(data)) {
+          if (s === stores.likes) {
+            if (Array.isArray(data[k])) data[k] = { heart: data[k] }; // formato anterior: solo me gusta
+            else if (!data[k] || typeof data[k] !== 'object') delete data[k];
+          } else { // cuotas
+            if (typeof data[k] === 'number') data[k] = { n: data[k], r: 0 }; // formato anterior: un número suelto
+            else if (!data[k] || typeof data[k] !== 'object') delete data[k];
+            else data[k] = { n: +data[k].n || 0, r: +data[k].r || 0 };
+          }
+        }
+      }
+      s.sha = j.sha; s.data = data;
+    })().finally(() => { s.loading = null; });
+  }
+  await s.loading; // si dos peticiones coinciden en el arranque, comparten la misma carga
 }
+
 async function saveNow(s, tries = 2) {
   const body = { message: `datos ${s.file}`, content: Buffer.from(JSON.stringify(s.data)).toString('base64'), branch: GITHUB_BRANCH };
   if (s.sha) body.sha = s.sha;
@@ -64,11 +108,23 @@ async function saveNow(s, tries = 2) {
   }
   throw new Error(`GitHub ${r.status}: ${(await r.text()).slice(0, 200)}`);
 }
-const touch = s => { if (s.timer) return; s.timer = setTimeout(() => { s.timer = null; enqueue(() => saveNow(s)).catch(e => console.error(e.message)); }, 3000); };
-process.on('SIGTERM', async () => { // al reiniciar, guardamos lo pendiente
+
+// Los cambios se guardan 3 s después del último (para no crear un commit por reacción).
+// Si GitHub falla, se reintenta a los 15 s en vez de dejar el cambio solo en memoria.
+const touch = (s, delay = 3000) => {
+  if (s.timer) return;
+  s.timer = setTimeout(() => {
+    s.timer = null;
+    enqueue(() => saveNow(s)).catch(e => { console.error('No se pudo guardar ' + s.file + ': ' + e.message); touch(s, 15000); });
+  }, delay);
+};
+
+const shutdown = async () => { // al reiniciar, guardamos lo pendiente
   for (const s of Object.values(stores)) if (s.timer) { clearTimeout(s.timer); s.timer = null; try { await saveNow(s); } catch (e) { console.error(e.message); } }
   process.exit(0);
-});
+};
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 
 let listCache = null;
 async function getNames() {
@@ -81,12 +137,13 @@ async function getNames() {
   return listCache.names;
 }
 
-app.get('/api/config', (req, res) => res.json({ name: PARTY_NAME, needsCode: !!ACCESS_CODE, retos: RETOS, maxFotos: MAX_FOTOS }));
+app.get('/api/config', (req, res) => res.json({ name: PARTY_NAME, needsCode: !!ACCESS_CODE, retos: RETOS, maxFotos: MAX_FOTOS, maxRetos: MAX_RETOS }));
 
+const quotaOf = (q, voter) => { const u = q.data[voter]; return u && typeof u === 'object' ? u : { n: 0, r: 0 }; };
 app.get('/api/quota', async (req, res) => {
   const v = String(req.query.v || '');
   if (!/^[A-Za-z0-9-]{8,40}$/.test(v)) return res.sendStatus(400);
-  try { await ensure(stores.cuotas); res.json({ used: stores.cuotas.data[v] || 0, limit: MAX_FOTOS }); }
+  try { await ensure(stores.cuotas); const u = quotaOf(stores.cuotas, v); res.json({ used: u.n || 0, limit: MAX_FOTOS, retosUsed: u.r || 0, retosLimit: MAX_RETOS }); }
   catch (e) { console.error(e.message); res.status(502).json({ error: 'github' }); }
 });
 
@@ -100,19 +157,29 @@ app.post('/api/upload', needCode, (req, res) => {
     const rt = /^\d{1,2}$/.test(req.body.reto || '') ? +req.body.reto : -1;
     const tag = rt >= 0 && rt < RETOS.length ? `_r${rt}` : '';
     const voter = /^[A-Za-z0-9-]{8,40}$/.test(req.body.voter || '') ? req.body.voter : '';
-    if (!tag && !voter) return res.status(400).json({ error: 'voter' });
+    if (!voter) return res.status(400).json({ error: 'voter' }); // se pide también en retos, para poder aplicarles su tope
     const name = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${by}${tag}.${ext}`;
     try {
       await enqueue(async () => {
-        if (tag) return putFile(name, f.buffer); // las fotos de retos van aparte y no cuentan
+        if ((await getNames()).length >= MAX_TOTAL) throw Object.assign(new Error('lleno'), { lleno: true });
         const q = stores.cuotas; await ensure(q);
-        if ((q.data[voter] || 0) >= MAX_FOTOS) throw Object.assign(new Error('limite'), { limite: true });
-        await putFile(name, f.buffer);
-        q.data[voter] = (q.data[voter] || 0) + 1; touch(q);
+        const u = q.data[voter] || (q.data[voter] = { n: 0, r: 0 });
+        if (tag) { // las fotos de retos van aparte del límite normal, pero tienen su propio tope
+          if ((u.r || 0) >= MAX_RETOS) throw Object.assign(new Error('limite_retos'), { retos: true });
+          await putFile(name, f.buffer);
+          u.r = (u.r || 0) + 1;
+        } else {
+          if ((u.n || 0) >= MAX_FOTOS) throw Object.assign(new Error('limite'), { limite: true });
+          await putFile(name, f.buffer);
+          u.n = (u.n || 0) + 1;
+        }
+        listCache = null; touch(q);
       });
-      listCache = null; res.json({ ok: true, name });
+      res.json({ ok: true, name });
     } catch (e) {
       if (e.limite) return res.status(403).json({ error: 'limite' });
+      if (e.retos) return res.status(403).json({ error: 'limite_retos' });
+      if (e.lleno) return res.status(403).json({ error: 'lleno' });
       console.error(e.message); res.status(502).json({ error: 'github' });
     }
   });
@@ -151,12 +218,17 @@ app.post('/api/react', needCode, express.json({ limit: '2kb' }), async (req, res
 });
 
 // ---- Libro de visitas
+const cutBytes = (str, max) => { // recorta sin partir caracteres (emojis incluidos): 600 bytes ≈ 600 letras o 150 emojis
+  let out = '', bytes = 0;
+  for (const ch of str) { const b = Buffer.byteLength(ch); if (bytes + b > max) break; out += ch; bytes += b; }
+  return out;
+};
 app.get('/api/guestbook', async (req, res) => {
   try { await ensure(stores.msgs); res.json(stores.msgs.data.slice().reverse()); }
   catch (e) { console.error(e.message); res.status(502).json({ error: 'github' }); }
 });
 app.post('/api/guestbook', needCode, express.json({ limit: '4kb' }), async (req, res) => {
-  const text = String((req.body || {}).text || '').trim().slice(0, 300);
+  const text = cutBytes(String((req.body || {}).text || '').trim(), 600); // así 500 mensajes quedan muy por debajo de 1 MB
   const by = String((req.body || {}).by || 'Invitado').trim().slice(0, 30) || 'Invitado';
   if (!text) return res.sendStatus(400);
   try {
@@ -185,11 +257,16 @@ app.get('/media/:name', async (req, res) => {
     if (!buf) return res.sendStatus(404);
     res.set({ 'Content-Type': MIME[name.split('.').pop()], 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=31536000, immutable' });
     if (req.query.dl) { res.set('Content-Disposition', `attachment; filename="${name}"`); res.set('Content-Length', buf.length); return res.end(buf); }
-    const m = /bytes=(\d*)-(\d*)/.exec(req.get('range') || '');
-    if (m) { // los iPhone piden los vídeos por partes
-      const start = m[1] ? +m[1] : Math.max(0, buf.length - +m[2]);
-      const end = m[1] && m[2] ? Math.min(+m[2], buf.length - 1) : buf.length - 1;
-      res.status(206).set({ 'Content-Range': `bytes ${start}-${end}/${buf.length}`, 'Content-Length': end - start + 1 });
+    const m = /^bytes=(\d*)-(\d*)$/.exec((req.get('range') || '').trim());
+    if (m && (m[1] || m[2])) { // los iPhone piden los vídeos por partes
+      const len = buf.length;
+      const start = m[1] ? +m[1] : Math.max(0, len - +m[2]);
+      const end = m[1] && m[2] ? Math.min(+m[2], len - 1) : len - 1;
+      if (start > end || start >= len) { // rango imposible: 416 en vez de una longitud negativa
+        res.status(416).set('Content-Range', `bytes */${len}`);
+        return res.end();
+      }
+      res.status(206).set({ 'Content-Range': `bytes ${start}-${end}/${len}`, 'Content-Length': end - start + 1 });
       return res.end(buf.subarray(start, end + 1));
     }
     res.set('Content-Length', buf.length); res.end(buf);

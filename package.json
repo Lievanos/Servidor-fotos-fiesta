@@ -1,7 +1,8 @@
 {
   "name": "fiesta-fotos",
   "version": "1.0.0",
-  "description": "Servidor para que los invitados suban fotos y vídeos y se guarden en un repositorio de GitHub",
+  "private": true,
+  "description": "Servidor para que los invitados suban fotos de la fiesta y se guarden en un repositorio de GitHub",
   "main": "server.js",
   "scripts": { "start": "node server.js" },
   "engines": { "node": ">=18" },
