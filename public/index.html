@@ -84,6 +84,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 .rt .go{flex:none;width:48px;height:48px;border-radius:50%;border:2px solid #d9b45a;font-size:1.25rem;background:linear-gradient(135deg,#a8325a,#6e1a36)}
 .rt.done{border-color:var(--leaf)}
 .rt.done .go{background:linear-gradient(135deg,#6f9160,#4a6a3b)}
+.rt .go:disabled{opacity:.8;cursor:default}
 .intro{margin:0 4px;color:var(--mut);font-size:1rem}
 .gb{padding:14px}
 .gb button.send{width:100%;padding:14px;border:2px solid #d9b45a;border-radius:14px;font-family:var(--disp);font-weight:700;font-size:1.05rem;color:#fff;background:linear-gradient(135deg,#a8325a,#6e1a36)}
@@ -151,7 +152,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 </section>
 
 <section id="p-retos" role="tabpanel" aria-labelledby="tab-retos" hidden>
-<p class="intro">Toca 📷 en cada reto para tomar la foto. ¡A ver cuántos completas! Estas fotos no cuentan en tu límite<span id="retosMax"></span>.</p>
+<p class="intro">Toca 📷 en cada reto para tomar la foto. Cada reto se completa con una sola foto y ya no se puede repetir. Estas fotos no cuentan en tu límite.</p>
 <div id="retos" style="display:grid;gap:12px"></div>
 </section>
 
@@ -173,13 +174,15 @@ let code=qs.get('c')||'';try{if(code)localStorage.setItem('code',code);else code
 let vid='';try{vid=localStorage.getItem('vid')||''}catch(e){}
 if(!vid){vid=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');try{localStorage.setItem('vid',vid)}catch(e){}}
 let done=[];try{done=JSON.parse(localStorage.getItem('done')||'[]')}catch(e){}
+if(!Array.isArray(done))done=[];
+const markDone=list=>{let ch=false;(Array.isArray(list)?list:[list]).forEach(i=>{if(Number.isInteger(i)&&i>=0&&!done.includes(i)){done.push(i);ch=true}});if(!ch)return;try{localStorage.setItem('done',JSON.stringify(done))}catch(e){}drawRetos()};
 try{$('name').value=localStorage.getItem('n')||''}catch(e){}
 $('name').onchange=()=>{try{localStorage.setItem('n',$('name').value)}catch(e){}};
 const st=t=>$('st').textContent=t;
 const who=()=>$('name').value.trim()||'Invitado';
 let retos=[];
 
-function loadConfig(){fetch('/api/config').then(r=>{if(!r.ok)throw r.status;return r.json()}).then(c=>{retos=c.retos||[];if(c.maxFotos){quota.limit=c.maxFotos;paintQuota()}if(typeof c.maxRetos==='number'){quota.retosLimit=c.maxRetos;$('retosMax').textContent=c.maxRetos?' (máx. '+c.maxRetos+' por dispositivo)':''}drawRetos()}).catch(()=>setTimeout(loadConfig,5000))}
+function loadConfig(){fetch('/api/config').then(r=>{if(!r.ok)throw r.status;return r.json()}).then(c=>{retos=c.retos||[];if(c.maxFotos){quota.limit=c.maxFotos;paintQuota()}drawRetos()}).catch(()=>setTimeout(loadConfig,5000))}
 loadConfig();
 
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
@@ -211,9 +214,10 @@ function paintQuota(){
   $('qt').textContent=r>0?'📷 Te quedan '+r+' de '+quota.limit+' fotos · las de los retos van aparte':full();
   ['cf','gal'].forEach(i=>{$(i).disabled=r<=0;$(i).parentElement.classList.toggle('off',r<=0)});
 }
-async function loadQuota(){try{const r=await fetch('/api/quota?v='+vid);if(!r.ok)return;const j=await r.json();if(typeof j.used==='number'){quota=j;paintQuota()}}catch(e){}}
+async function loadQuota(){try{const r=await fetch('/api/quota?v='+vid);if(!r.ok)return;const j=await r.json();if(typeof j.used==='number'){quota=j;paintQuota()}if(Array.isArray(j.retosDone))markDone(j.retosDone)}catch(e){}}
 function upErr(e){
   if(e.status===401)return 'Este enlace no tiene el código. Escanea de nuevo el QR.';
+  if(e.status===403&&e.code==='reto_hecho')return 'Este reto ya está completado. Elige otro reto.';
   if(e.status===403&&e.code==='lleno')return 'El álbum ya está lleno.';
   if(e.status===403&&e.code==='limite_retos')return 'Ya usaste tus fotos de retos ('+quota.retosLimit+').';
   if(e.status===403)return full();
@@ -224,6 +228,10 @@ function upErr(e){
 const fatalUp=e=>e.status===400||e.status===401||e.status===403||e.status===413||e.status===415;
 async function send(files,reto){
   let note='';
+  if(reto!==undefined){
+    if(done.includes(reto)){st('Este reto ya está completado. Elige otro reto.');return}
+    files=files.slice(0,1); // cada reto se completa con una sola foto
+  }
   if(reto===undefined){
     const r=left();
     if(r<=0){st(full());return}
@@ -243,7 +251,7 @@ async function send(files,reto){
   $('bar').style.display='none';
   if(failed)st('Se guardaron '+n+' de '+files.length+'. Revisa tu conexión e inténtalo otra vez con '+(failed===1?'la foto que faltó':'las fotos que faltaron')+'.');
   else st('¡Listo! '+n+(n===1?' foto guardada':' fotos guardadas')+note);
-  if(reto!==undefined&&n>0&&!done.includes(reto)){done.push(reto);try{localStorage.setItem('done',JSON.stringify(done))}catch(e){}}
+  if(reto!==undefined&&n>0)markDone(reto);
   loadQuota();load();
 }
 ['cf','gal'].forEach(i=>$(i).onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)send(f)});
@@ -314,9 +322,10 @@ function drawRetos(){
     const c=names.filter(n=>retoOf(n)===i).length,ok=done.includes(i);
     const r=document.createElement('div');r.className='glass rt'+(ok?' done':'');
     const x=document.createElement('div');x.className='tx';x.textContent=(ok?'✅ ':'')+t;
-    const s=document.createElement('small');s.textContent=c?c+(c===1?' foto de los invitados':' fotos de los invitados'):'Nadie lo ha hecho todavía';x.append(s);
-    const b=document.createElement('button');b.className='go';b.textContent='📷';b.setAttribute('aria-label','Tomar foto: '+t);
-    b.onclick=()=>{pend=i;$('cr').click()};
+    const s=document.createElement('small');s.textContent=(ok?'Ya lo completaste · ':'')+(c?c+(c===1?' foto de los invitados':' fotos de los invitados'):'Nadie lo ha hecho todavía');x.append(s);
+    const b=document.createElement('button');b.className='go';b.textContent=ok?'✔':'📷';b.disabled=ok;
+    b.setAttribute('aria-label',ok?'Reto completado: '+t:'Tomar foto: '+t);
+    b.onclick=()=>{if(done.includes(i))return;pend=i;$('cr').click()};
     r.append(x,b);box.append(r)});
 }
 
