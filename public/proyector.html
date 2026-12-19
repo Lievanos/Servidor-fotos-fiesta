@@ -84,7 +84,7 @@ body.lite .slide.on .pic{animation:none}
 <script>
 const $=id=>document.getElementById(id),q=new URLSearchParams(location.search);
 const T=Math.max(3,+q.get('t')||8)*1000;
-if(q.get('lite'))document.body.classList.add('lite'); // para teles lentas: sin desenfoque ni zoom
+if(q.has('lite')&&q.get('lite')!=='0'&&q.get('lite')!=='false')document.body.classList.add('lite'); // para teles lentas: sin desenfoque ni zoom
 document.documentElement.style.setProperty('--t',(T/1000+1.5)+'s');
 const E={heart:'❤️',laugh:'😂',fire:'🔥',clap:'👏'},K=Object.keys(E);
 const isVid=n=>/\.(mp4|mov|webm)$/.test(n),by=n=>n.split('_')[2].replace(/-/g,' ').replace(/\.\w+$/,'');
@@ -153,7 +153,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='f'||e.key==='F')full();
   else if(e.key==='ArrowRight')step();
   else if(e.key==='ArrowLeft')step(true);
-  else if(e.key===' '){e.preventDefault();paused=!paused;if(!paused)step();else clearTimeout(timer)}
+  else if(e.key===' '){e.preventDefault();paused=!paused;if(paused)clearTimeout(timer);else timer=setTimeout(()=>step(),T)} // al reanudar continúa la foto actual
 });
 let idle;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>document.body.classList.add('idle'),3000)};
 document.addEventListener('mousemove',wake);wake();

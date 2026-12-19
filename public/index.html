@@ -65,7 +65,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 #bar{height:7px;border-radius:4px;background:rgba(122,95,69,.2);overflow:hidden;display:none}
 #bar b{display:block;height:100%;width:0;background:linear-gradient(90deg,#c9a24a,#a8325a)}
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px}
-.tab{border:0;background:transparent;border-radius:13px;padding:11px 4px;font-weight:700;font-size:.95rem;color:var(--mut)}
+.tab{border:0;background:transparent;border-radius:13px;padding:11px 4px;min-height:44px;font-weight:700;font-size:.95rem;color:var(--mut)}
 .tab.on{background:linear-gradient(135deg,#a8325a,#6e1a36);color:#fff;box-shadow:0 4px 10px rgba(80,48,20,.3)}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 .it{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;cursor:pointer;border:2px solid var(--edge);background:#e8d6a8;box-shadow:0 6px 16px rgba(80,48,20,.28)}
@@ -75,7 +75,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 .pill{flex:none;margin-left:auto;padding:3px 9px;border-radius:10px;font-size:.8rem;font-weight:700;color:#fff4d6;background:rgba(122,31,61,.88)}
 .it em{position:absolute;top:8px;left:8px;font-style:normal;color:#fff;background:rgba(63,38,22,.8);border-radius:10px;padding:2px 9px;font-size:.78rem}
 .rxs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-.rx{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;border-radius:16px;padding:6px 12px;font-weight:700;font-size:1rem;min-height:40px}
+.rx{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;border-radius:16px;padding:6px 12px;font-weight:700;font-size:1rem;min-height:44px;min-width:44px}
 .rx.on{background:linear-gradient(135deg,#a8325a,#6e1a36);border-color:#d9b45a}
 .empty{text-align:center;color:var(--mut);padding:22px 0}
 .rt{display:flex;align-items:center;gap:12px;padding:14px 14px 14px 16px}
@@ -103,7 +103,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 .nav{position:absolute;top:50%;margin-top:-24px;width:44px;height:48px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:1.6rem;line-height:1;z-index:1}
 #pv{left:8px}#nx{right:8px}
 .lbar{display:flex;gap:10px;align-items:center}
-#dl{display:inline-flex;align-items:center;min-height:38px;padding:5px 16px;border-radius:12px;font-weight:700;font-size:.95rem;color:#fff;text-decoration:none;border:1px solid #d9b45a;background:linear-gradient(135deg,#8b5a32,#5b3a22)}
+#dl{display:inline-flex;align-items:center;min-height:44px;padding:5px 16px;border-radius:12px;font-weight:700;font-size:.95rem;color:#fff;text-decoration:none;border:1px solid #d9b45a;background:linear-gradient(135deg,#8b5a32,#5b3a22)}
 #x{position:absolute;top:calc(12px + env(safe-area-inset-top));right:14px;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font-size:1.2rem}
 @media (min-width:520px){.grid{grid-template-columns:repeat(3,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}.inL,.inR{animation:none}}
@@ -139,23 +139,23 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 <label class="tile t3"><span class="ic">🖼️</span><b>Mi galería</b><small>elige varias fotos</small><input type="file" id="gal" accept="image/*" multiple></label>
 <input type="file" id="cr" accept="image/*" capture="environment">
 </section>
-<p id="qt" class="qt"></p><p id="st" role="status"></p><div id="bar"><b></b></div>
+<p id="qt" class="qt"></p><p id="st" role="status"></p><div id="bar" role="progressbar" aria-label="Progreso de subida" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><b></b></div>
 
-<nav class="glass tabs" aria-label="Secciones">
-<button class="tab on" data-t="album">📷 Álbum</button><button class="tab" data-t="retos">🎯 Retos</button><button class="tab" data-t="libro">💌 Mensajes</button>
+<nav class="glass tabs" aria-label="Secciones" role="tablist">
+<button class="tab on" data-t="album" role="tab" id="tab-album" aria-controls="p-album" aria-selected="true">📷 Álbum</button><button class="tab" data-t="retos" role="tab" id="tab-retos" aria-controls="p-retos" aria-selected="false">🎯 Retos</button><button class="tab" data-t="libro" role="tab" id="tab-libro" aria-controls="p-libro" aria-selected="false">💌 Mensajes</button>
 </nav>
 
-<section id="p-album">
+<section id="p-album" role="tabpanel" aria-labelledby="tab-album">
 <div class="grid" id="grid"></div>
-<div class="empty" id="empty" hidden>Aún no hay recuerdos. Toma la primera foto.</div>
+<div class="empty" id="empty" role="status">Cargando recuerdos…</div>
 </section>
 
-<section id="p-retos" hidden>
-<p class="intro">Toca 📷 en cada reto para tomar la foto. ¡A ver cuántos completas! Estas fotos no cuentan en tu límite.</p>
+<section id="p-retos" role="tabpanel" aria-labelledby="tab-retos" hidden>
+<p class="intro">Toca 📷 en cada reto para tomar la foto. ¡A ver cuántos completas! Estas fotos no cuentan en tu límite<span id="retosMax"></span>.</p>
 <div id="retos" style="display:grid;gap:12px"></div>
 </section>
 
-<section id="p-libro" hidden>
+<section id="p-libro" role="tabpanel" aria-labelledby="tab-libro" hidden>
 <p class="intro">Déjale un mensaje a Nancy. Todos los invitados pueden leerlo.</p>
 <div class="glass gb"><textarea id="msg" maxlength="300" placeholder="Escribe tu mensaje…" aria-label="Tu mensaje"></textarea><button class="send" id="send">Enviar mensaje 💌</button><p id="ms" class="ms" role="status"></p></div>
 <div id="msgs" style="display:grid;gap:12px"></div>
@@ -163,7 +163,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 </main>
 <footer class="pie">🐎 Con cariño, para Nancy 🌹</footer>
 
-<div id="lb"><button id="x" aria-label="Cerrar">✕</button><button class="nav" id="pv" aria-label="Anterior">‹</button><button class="nav" id="nx" aria-label="Siguiente">›</button>
+<div id="lb" role="dialog" aria-modal="true" aria-label="Visor de fotos"><button id="x" aria-label="Cerrar">✕</button><button class="nav" id="pv" aria-label="Anterior">‹</button><button class="nav" id="nx" aria-label="Siguiente">›</button>
 <div id="lbc"></div><p id="lbp"></p><div class="rxs" id="rxs"></div><div class="lbar" style="margin-top:12px"><a id="dl" download>⬇ Descargar</a></div></div>
 
 <script>
@@ -179,10 +179,11 @@ const st=t=>$('st').textContent=t;
 const who=()=>$('name').value.trim()||'Invitado';
 let retos=[];
 
-fetch('/api/config').then(r=>r.json()).then(c=>{retos=c.retos||[];if(c.maxFotos){quota.limit=c.maxFotos;paintQuota()}drawRetos()}).catch(()=>{});
+function loadConfig(){fetch('/api/config').then(r=>{if(!r.ok)throw r.status;return r.json()}).then(c=>{retos=c.retos||[];if(c.maxFotos){quota.limit=c.maxFotos;paintQuota()}if(typeof c.maxRetos==='number'){quota.retosLimit=c.maxRetos;$('retosMax').textContent=c.maxRetos?' (máx. '+c.maxRetos+' por dispositivo)':''}drawRetos()}).catch(()=>setTimeout(loadConfig,5000))}
+loadConfig();
 
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));
+  document.querySelectorAll('.tab').forEach(t=>{t.classList.toggle('on',t===b);t.setAttribute('aria-selected',t===b?'true':'false')});
   ['album','retos','libro'].forEach(k=>$('p-'+k).hidden=k!==b.dataset.t);
   if(b.dataset.t==='libro')loadMsgs();
 });
@@ -191,17 +192,18 @@ function shrink(f){return new Promise(res=>{
   if(!f.type.startsWith('image/')||f.type==='image/gif')return res(f);
   const im=new Image(),u=URL.createObjectURL(f);
   im.onload=()=>{const s=Math.min(1,2000/Math.max(im.width,im.height)),c=document.createElement('canvas');
-    c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    c.width=im.width*s;c.height=im.height*s;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
     c.toBlob(b=>{URL.revokeObjectURL(u);res(b||f)},'image/jpeg',.85)};
   im.onerror=()=>res(f);im.src=u;})}
 
 function post(blob,name,reto){return new Promise((ok,fail)=>{
   const fd=new FormData();fd.append('by',who());fd.append('voter',vid);if(reto!==undefined)fd.append('reto',reto);fd.append('file',blob,name);
   const x=new XMLHttpRequest();x.open('POST','/api/upload');if(code)x.setRequestHeader('x-code',code);
-  x.upload.onprogress=e=>{if(e.lengthComputable)$('bar').firstChild.style.width=(e.loaded/e.total*100)+'%'};
-  x.onload=()=>x.status===200?ok():fail(x.status);x.onerror=()=>fail(0);x.send(fd)})}
+  x.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded/e.total*100);$('bar').firstChild.style.width=p+'%';$('bar').setAttribute('aria-valuenow',p)}};
+  x.onload=()=>{if(x.status===200)return ok();let c='';try{c=JSON.parse(x.responseText).error||''}catch(e){}fail({status:x.status,code:c})};
+  x.onerror=()=>fail({status:0,code:''});x.send(fd)})}
 
-let quota={used:0,limit:10};
+let quota={used:0,limit:10,retosUsed:0,retosLimit:15};
 const left=()=>Math.max(0,quota.limit-quota.used);
 const full=()=>'Ya usaste tus '+quota.limit+' fotos. Los retos van aparte 🎯';
 function paintQuota(){
@@ -209,7 +211,17 @@ function paintQuota(){
   $('qt').textContent=r>0?'📷 Te quedan '+r+' de '+quota.limit+' fotos · las de los retos van aparte':full();
   ['cf','gal'].forEach(i=>{$(i).disabled=r<=0;$(i).parentElement.classList.toggle('off',r<=0)});
 }
-async function loadQuota(){try{const j=await (await fetch('/api/quota?v='+vid)).json();if(typeof j.used==='number'){quota=j;paintQuota()}}catch(e){}}
+async function loadQuota(){try{const r=await fetch('/api/quota?v='+vid);if(!r.ok)return;const j=await r.json();if(typeof j.used==='number'){quota=j;paintQuota()}}catch(e){}}
+function upErr(e){
+  if(e.status===401)return 'Este enlace no tiene el código. Escanea de nuevo el QR.';
+  if(e.status===403&&e.code==='lleno')return 'El álbum ya está lleno.';
+  if(e.status===403&&e.code==='limite_retos')return 'Ya usaste tus fotos de retos ('+quota.retosLimit+').';
+  if(e.status===403)return full();
+  if(e.status===413)return 'Ese archivo pesa más de 10 MB.';
+  if(e.status===415)return 'Ese tipo de archivo no se puede subir. Solo fotos.';
+  return 'No se pudo subir. Revisa tu conexión e inténtalo otra vez.';
+}
+const fatalUp=e=>e.status===400||e.status===401||e.status===403||e.status===413||e.status===415;
 async function send(files,reto){
   let note='';
   if(reto===undefined){
@@ -217,21 +229,26 @@ async function send(files,reto){
     if(r<=0){st(full());return}
     if(files.length>r){files=files.slice(0,r);note=' (solo se subieron '+r+', es tu límite)'}
   }
-  $('bar').style.display='block';let n=0;
+  $('bar').style.display='block';let n=0,failed=0;
   for(const f of files){
-    st('Subiendo '+(n+1)+' de '+files.length+'…');$('bar').firstChild.style.width='0';
-    try{await post(await shrink(f),f.name||'foto',reto);n++;if(reto===undefined){quota.used++;paintQuota()}}
-    catch(s){$('bar').style.display='none';
-      st(s===401?'Este enlace no tiene el código. Escanea de nuevo el QR.':s===403?full():s===413?'Ese archivo pesa más de 25 MB.':s===415?'Ese tipo de archivo no se puede subir. Solo fotos.':'No se pudo subir. Revisa tu conexión e inténtalo otra vez.');
-      loadQuota();load();return}
+    st('Subiendo '+(n+failed+1)+' de '+files.length+'…');$('bar').firstChild.style.width='0';$('bar').setAttribute('aria-valuenow',0);
+    const blob=await shrink(f);let err=null;
+    for(let t=0;t<2;t++){ // si falla la red o el servidor, reintenta una vez; luego sigue con las demás
+      try{await post(blob,f.name||'foto',reto);err=null;break}
+      catch(s){err=s;if(fatalUp(s))break;if(t===0)await new Promise(r=>setTimeout(r,1500))}
+    }
+    if(!err){n++;if(reto===undefined){quota.used++;paintQuota()}}
+    else{failed++;if(fatalUp(err)){$('bar').style.display='none';st(upErr(err));loadQuota();load();return}}
   }
-  $('bar').style.display='none';st('¡Listo! '+n+(n===1?' foto guardada':' fotos guardadas')+note);
-  if(reto!==undefined&&!done.includes(reto)){done.push(reto);try{localStorage.setItem('done',JSON.stringify(done))}catch(e){}}
+  $('bar').style.display='none';
+  if(failed)st('Se guardaron '+n+' de '+files.length+'. Revisa tu conexión e inténtalo otra vez con '+(failed===1?'la foto que faltó':'las fotos que faltaron')+'.');
+  else st('¡Listo! '+n+(n===1?' foto guardada':' fotos guardadas')+note);
+  if(reto!==undefined&&n>0&&!done.includes(reto)){done.push(reto);try{localStorage.setItem('done',JSON.stringify(done))}catch(e){}}
   loadQuota();load();
 }
 ['cf','gal'].forEach(i=>$(i).onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)send(f)});
 let pend;
-$('cr').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length&&pend!==undefined)send(f,pend)};
+$('cr').onchange=e=>{const f=[...e.target.files];e.target.value='';const r=pend;pend=undefined;if(f.length&&r!==undefined)send(f,r)};
 
 const isVid=n=>/\.(mp4|mov|webm)$/.test(n);
 const by=n=>n.split('_')[2].replace(/-/g,' ').replace(/\.\w+$/,'');
@@ -265,13 +282,16 @@ async function toggle(n,k){
 }
 
 // ---- Álbum y retos
-let last='',names=[];
+let last=null,names=[],retryT=null;
 async function load(){
   try{
-    names=await (await fetch('/api/list')).json();
-    if(!Array.isArray(names)||names.join()===last)return;last=names.join();
+    const r=await fetch('/api/list');if(!r.ok)throw r.status;
+    const list=await r.json();if(!Array.isArray(list))throw 'lista';
+    if(retryT){clearTimeout(retryT);retryT=null}
+    names=list;
+    if(names.join()===last)return;last=names.join();
     const v=names.filter(isVid).length,p=names.length-v;
-    $('empty').hidden=names.length>0;$('total').textContent=names.length;$('np').textContent=p;$('nv').textContent=v;$('lv').hidden=!v;ring(p,v);
+    $('empty').textContent='Aún no hay recuerdos. Toma la primera foto.';$('empty').hidden=names.length>0;$('total').textContent=names.length;$('np').textContent=p;$('nv').textContent=v;$('lv').hidden=!v;ring(p,v);
     const g=$('grid');g.textContent='';btns={};
     names.forEach(n=>{
       const d=document.createElement('div');d.className='it';
@@ -283,7 +303,10 @@ async function load(){
       d.append(m,w);if(isVid(n)){const e=document.createElement('em');e.textContent='▶';d.append(e)}
       d.onclick=()=>openLb(n);g.append(d);paint(n)});
     drawRetos();
-  }catch(e){}
+  }catch(e){
+    if(!names.length){$('empty').textContent='Conectando con el álbum… si la fiesta acaba de empezar puede tardar un minuto.';$('empty').hidden=false}
+    if(!retryT)retryT=setTimeout(()=>{retryT=null;load()},5000); // reintenta más seguido que el sondeo normal
+  }
 }
 function drawRetos(){
   const box=$('retos');box.textContent='';
@@ -310,10 +333,17 @@ function show(n,dir){
   $('dl').href='/media/'+n+'?dl=1';paintLb();
   [names[i+1],names[i-1]].forEach(p=>{if(p&&!isVid(p))new Image().src='/media/'+p});
 }
-const openLb=n=>{$('lb').style.display='flex';show(n,0)};
+let lastFocus=null;
+const openLb=n=>{lastFocus=document.activeElement;$('lb').style.display='flex';show(n,0);$('x').focus()};
 function step(d){const n=names[names.indexOf(cur)+d];if(n)show(n,d)}
-const close=()=>{$('lb').style.display='none';$('lbc').textContent='';cur=''};
+const close=()=>{$('lb').style.display='none';$('lbc').textContent='';cur='';if(lastFocus&&lastFocus.focus)lastFocus.focus();lastFocus=null};
 $('x').onclick=close;$('lb').onclick=e=>{if(e.target.id==='lb')close()};
+$('lb').addEventListener('keydown',e=>{ // mantiene el foco dentro del visor mientras está abierto
+  if(e.key!=='Tab')return;const f=[...$('lb').querySelectorAll('button,a[href]')].filter(x=>x.offsetParent!==null);if(!f.length)return;
+  const i=f.indexOf(document.activeElement);
+  if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}
+  else if(!e.shiftKey&&(i===f.length-1||i<0)){e.preventDefault();f[0].focus()}
+});
 $('pv').onclick=()=>step(-1);$('nx').onclick=()=>step(1);
 let sx=0,sy=0,sOk=false;
 $('lb').addEventListener('touchstart',e=>{
@@ -349,7 +379,9 @@ $('send').onclick=async()=>{
   $('send').disabled=false;
 };
 
-mkRx();paintQuota();loadQuota();load();loadReacts();setInterval(()=>{load();loadReacts();if(!$('p-libro').hidden)loadMsgs()},15000);
+mkRx();paintQuota();loadQuota();load();loadReacts();
+setInterval(()=>{if(document.hidden)return;load();loadReacts();if(!$('p-libro').hidden)loadMsgs()},15000); // no consulta con la pestaña oculta
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){load();loadReacts()}});
 </script>
 </body>
 </html>
