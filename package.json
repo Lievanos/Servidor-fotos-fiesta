@@ -1,10 +1,9 @@
 {
-  "name": "fiesta-fotos",
-  "version": "1.0.0",
-  "private": true,
-  "description": "Servidor para que los invitados suban fotos de la fiesta y se guarden en un repositorio de GitHub",
+  "name": "album-eventos",
+  "version": "2.0.0",
+  "description": "Álbum de fotos para eventos: los invitados suben fotos desde el celular y se guardan en un repositorio de GitHub. Sirve para varios eventos con un solo servidor.",
   "main": "server.js",
   "scripts": { "start": "node server.js" },
   "engines": { "node": ">=18" },
-  "dependencies": { "express": "^4.19.2", "multer": "^1.4.5-lts.1" }
+  "dependencies": { "express": "^4.19.2", "multer": "^1.4.5-lts.1", "qrcode": "^1.5.4" }
 }
