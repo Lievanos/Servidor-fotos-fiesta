@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Panel de eventos</title>
+<style>
+:root{--bg:#f4f1ec;--card:#fff;--ink:#2a2530;--mut:#6d6577;--line:#e3dcd2;--acc:#6d28d9;--ok:#15803d;--bad:#b91c1c}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:18px 14px 60px;display:grid;gap:14px}
+h1{margin:0;font-size:1.5rem}h2{margin:0 0 10px;font-size:1.15rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+label{display:block;font-weight:600;font-size:.9rem;margin:12px 0 4px}
+label small{font-weight:400;color:var(--mut)}
+input[type=text],input[type=password],input[type=number],select,textarea{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
+textarea{min-height:110px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+button,.btn{display:inline-block;padding:10px 14px;border:0;border-radius:10px;font:inherit;font-weight:700;background:var(--acc);color:#fff;cursor:pointer;text-decoration:none}
+button.sec,.btn.sec{background:#ece8f6;color:var(--acc)}
+button.bad{background:#fde8e8;color:var(--bad)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sw{display:inline-flex;gap:3px;vertical-align:middle;margin-left:8px}.sw i{width:18px;height:18px;border-radius:50%;border:1px solid #0003}
+.chip{font-size:.75rem;font-weight:700;padding:2px 9px;border-radius:99px;background:#dcfce7;color:var(--ok)}.chip.off{background:#eee;color:#666}
+.ev{display:grid;gap:8px}.ev h3{margin:0;font-size:1.1rem}.ev p{margin:0;color:var(--mut);font-size:.9rem}
+.msg{padding:10px 12px;border-radius:10px;background:#ecfdf5;color:var(--ok);font-weight:600}.msg.err{background:#fef2f2;color:var(--bad)}
+.qr{display:grid;gap:8px;justify-items:center;padding:12px;border:1px dashed var(--line);border-radius:12px}
+.qr svg{width:min(260px,70vw);height:auto;background:#fff}
+.qr code{font-size:.8rem;word-break:break-all;color:var(--mut)}
+.colors{margin-top:6px;padding:10px;border:1px dashed var(--line);border-radius:10px}
+.colors input[type=color]{width:100%;height:42px;border:1px solid var(--line);border-radius:8px;padding:2px;background:#fff}
+</style>
+</head>
+<body>
+<main>
+<h1>🎉 Panel de eventos</h1>
+
+<section class="card" id="login">
+<label for="adm">Clave del panel <small>(la variable ADMIN_CODE de Render)</small></label>
+<input id="adm" type="password" autocomplete="current-password">
+<p class="msg err" id="lerr" hidden></p>
+<p><button id="enter">Entrar</button></p>
+</section>
+
+<div id="app" hidden>
+<div class="row"><button id="nuevo">➕ Nuevo evento</button><button class="sec" id="salir">Salir</button></div>
+<p class="msg" id="ok" hidden></p>
+<section id="lista" style="display:grid;gap:12px"></section>
+
+<section class="card" id="form" hidden>
+<h2 id="ftitle">Nuevo evento</h2>
+<div class="grid2">
+ <div><label for="f-kicker">Texto pequeño de arriba <small>(ej. Mis XV Años)</small></label><input id="f-kicker" type="text" maxlength="40"></div>
+ <div><label for="f-title">Nombre del evento *<small> (ej. Ana y Luis)</small></label><input id="f-title" type="text" maxlength="60"></div>
+</div>
+<label for="f-slug">Dirección del evento <small>(solo letras minúsculas, números y guiones)</small></label>
+<input id="f-slug" type="text" maxlength="40" autocapitalize="none" spellcheck="false">
+<div class="grid2">
+ <div><label for="f-date">Fecha <small>(como se verá)</small></label><input id="f-date" type="text" maxlength="60" placeholder="14 de febrero de 2027"></div>
+ <div><label for="f-emoji">Adorno de arriba <small>(emojis)</small></label><input id="f-emoji" type="text" maxlength="30" placeholder="🎉🎈🎂"></div>
+</div>
+<label for="f-tagline">Frase de bienvenida</label><input id="f-tagline" type="text" maxlength="120" placeholder="Comparte tus fotos y deja un mensaje">
+<div class="grid2">
+ <div><label for="f-messageTo">Mensajes dirigidos a</label><input id="f-messageTo" type="text" maxlength="40" placeholder="los novios"></div>
+ <div><label for="f-footer">Texto al final de la página</label><input id="f-footer" type="text" maxlength="100"></div>
+</div>
+<label for="f-theme">Diseño <span class="sw" id="swatch"></span></label><select id="f-theme"></select>
+<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="f-custom"> Personalizar colores</label>
+<div class="colors" id="colors" hidden>
+ <div class="grid3">
+  <div><label for="c-p1">Color fuerte</label><input type="color" id="c-p1"></div>
+  <div><label for="c-p2">Color de botones</label><input type="color" id="c-p2"></div>
+  <div><label for="c-gold">Dorado / detalle</label><input type="color" id="c-gold"></div>
+  <div><label for="c-bg1">Fondo arriba</label><input type="color" id="c-bg1"></div>
+  <div><label for="c-bg2">Fondo abajo</label><input type="color" id="c-bg2"></div>
+ </div>
+ <p style="margin:8px 0 0;color:var(--mut);font-size:.85rem">Elige colores con buen contraste: el texto es oscuro sobre fondos claros y claro sobre fondos oscuros, según el diseño que escogiste.</p>
+</div>
+<label for="f-retos">Retos de fotos <small>(uno por línea; déjalo vacío para no usar retos)</small></label><textarea id="f-retos"></textarea>
+<div class="grid2">
+ <div><label for="f-code">Clave para subir fotos <small>(vacío = sin clave)</small></label><input id="f-code" type="text" maxlength="40" autocapitalize="none" spellcheck="false"></div>
+ <div style="align-self:end"><button class="sec" id="gen" type="button">🔑 Generar clave</button></div>
+</div>
+<div class="grid3">
+ <div><label for="f-maxFotos">Fotos por invitado</label><input id="f-maxFotos" type="number" min="1" max="100"></div>
+ <div><label for="f-maxRetos">Máx. de retos</label><input id="f-maxRetos" type="number" min="0" max="50"></div>
+ <div><label for="f-maxTotal">Máx. de fotos del evento</label><input id="f-maxTotal" type="number" min="10" max="950"></div>
+</div>
+<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="f-active"> Evento activo <small>(si lo desactivas, las páginas dejan de abrir; las fotos no se borran)</small></label>
+<p class="msg err" id="ferr" hidden></p>
+<div class="row" style="margin-top:14px"><button id="guardar">💾 Guardar</button><button class="sec" id="cancelar" type="button">Cancelar</button></div>
+</section>
+</div>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let ADM=sessionStorage.getItem('adm')||'',META=null,EDIT=null;
+const api=(p,o={})=>fetch('/api/admin'+p,{...o,headers:{'x-admin':ADM,'Content-Type':'application/json',...(o.headers||{})}});
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);k.flat().forEach(c=>e.append(c));return e};
+const note=(t,err)=>{const m=$('ok');m.textContent=t;m.className='msg'+(err?' err':'');m.hidden=!t};
+
+async function load(){
+  const r=await api('/events');
+  if(r.status===401){ADM='';sessionStorage.removeItem('adm');return 'Clave incorrecta.'}
+  if(r.status===503)return 'El panel está apagado: agrega la variable ADMIN_CODE en Render.';
+  if(!r.ok)return 'No se pudo cargar. Inténtalo de nuevo.';
+  META=await r.json();
+  $('login').hidden=true;$('app').hidden=false;draw();return '';
+}
+$('enter').onclick=async()=>{ADM=$('adm').value;const e=await load();if(e){$('lerr').textContent=e;$('lerr').hidden=false}else sessionStorage.setItem('adm',ADM)};
+$('adm').onkeydown=e=>{if(e.key==='Enter')$('enter').click()};
+$('salir').onclick=()=>{sessionStorage.removeItem('adm');location.reload()};
+
+function swatch(box,p){box.textContent='';[p.p1,p.p2,p.gold,p.bg1].forEach(c=>box.append(el('i',{style:'background:'+c})))}
+function draw(){
+  const box=$('lista');box.textContent='';
+  META.events.forEach(ev=>{
+    const qrBox=el('div',{hidden:true});
+    const copy=(t,b)=>{navigator.clipboard.writeText(t).then(()=>{b.textContent='✓ Copiado'},()=>prompt('Copia el enlace:',t))};
+    const showQr=async kind=>{
+      qrBox.hidden=false;qrBox.className='qr';qrBox.textContent='Cargando…';
+      const r=await api('/events/'+ev.slug+'/qr.svg?kind='+kind);if(!r.ok){qrBox.textContent='No se pudo crear el QR';return}
+      const svg=await r.text(),url=kind==='proyector'?ev.urlProyector:ev.urlInvitados;
+      qrBox.innerHTML=svg;
+      const dl=el('a',{className:'btn sec',textContent:'⬇ Descargar QR (SVG)',download:'qr-'+ev.slug+'-'+kind+'.svg',href:URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))});
+      qrBox.append(el('code',{textContent:url}),dl);
+    };
+    const b1=el('button',{className:'sec',textContent:'📋 Enlace invitados'});b1.onclick=()=>copy(ev.urlInvitados,b1);
+    const b2=el('button',{className:'sec',textContent:'📋 Enlace proyector'});b2.onclick=()=>copy(ev.urlProyector,b2);
+    const q1=el('button',{className:'sec',textContent:'QR invitados'});q1.onclick=()=>showQr('guest');
+    const q2=el('button',{className:'sec',textContent:'QR proyector'});q2.onclick=()=>showQr('proyector');
+    const ed=el('button',{textContent:'✏️ Editar'});ed.onclick=()=>open(ev);
+    box.append(el('div',{className:'card ev'},
+      el('div',{className:'row'},el('h3',{textContent:ev.title||ev.slug}),el('span',{className:'chip'+(ev.active?'':' off'),textContent:ev.active?'Activo':'Archivado'})),
+      el('p',{textContent:[ev.kicker,ev.date].filter(Boolean).join(' · ')+(ev.kicker||ev.date?' — ':'')+'/e/'+ev.slug+(ev.photos!=null?' · '+ev.photos+' fotos':'')+(ev.legacy?' · evento original':'')}),
+      el('div',{className:'row'},ed,el('a',{className:'btn sec',textContent:'Abrir',href:ev.urlInvitados,target:'_blank',rel:'noopener'}),el('a',{className:'btn sec',textContent:'Proyector',href:ev.urlProyector,target:'_blank',rel:'noopener'})),
+      el('div',{className:'row'},b1,b2,q1,q2),qrBox));
+  });
+}
+
+const themeSel=$('f-theme');
+const upSw=()=>{const p=META.presets[themeSel.value];swatch($('swatch'),p);if(!$('f-custom').checked)setColors(p)};
+function setColors(p){['p1','p2','gold','bg1','bg2'].forEach(k=>$('c-'+k).value=p[k])}
+$('f-custom').onchange=()=>{$('colors').hidden=!$('f-custom').checked;if(!$('f-custom').checked)setColors(META.presets[themeSel.value])};
+themeSel.onchange=upSw;
+const slugify=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,38);
+$('f-title').oninput=()=>{if(!EDIT&&!$('f-slug').dataset.manual)$('f-slug').value=slugify($('f-title').value)};
+$('f-slug').oninput=()=>{$('f-slug').dataset.manual='1'};
+$('gen').onclick=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let s='';crypto.getRandomValues(new Uint8Array(8)).forEach(n=>s+=a[n%a.length]);$('f-code').value=s};
+
+function open(ev){
+  EDIT=ev||null;$('ferr').hidden=true;note('');
+  themeSel.textContent='';Object.entries(META.presets).forEach(([k,p])=>themeSel.append(el('option',{value:k,textContent:p.nombre})));
+  const v=ev||{kicker:'',title:'',date:'',emoji:'🎉🎈🎂🎈🎉',tagline:'Comparte tus fotos y deja un mensaje',messageTo:'',footer:'',theme:'xv',colors:{},retos:[],code:'',active:true,
+    maxFotos:META.defaults.maxFotos,maxRetos:META.defaults.maxRetos,maxTotal:META.defaults.maxTotal};
+  $('ftitle').textContent=ev?'Editar: '+(ev.title||ev.slug):'Nuevo evento';
+  ['kicker','title','date','emoji','tagline','messageTo','footer','code'].forEach(k=>$('f-'+k).value=v[k]||'');
+  $('f-slug').value=ev?ev.slug:'';$('f-slug').disabled=!!ev;delete $('f-slug').dataset.manual;
+  themeSel.value=v.theme;$('f-retos').value=(v.retos||[]).join('\n');
+  ['maxFotos','maxRetos','maxTotal'].forEach(k=>$('f-'+k).value=v[k]);$('f-active').checked=v.active!==false;
+  const custom=Object.keys(v.colors||{}).length>0;$('f-custom').checked=custom;$('colors').hidden=!custom;
+  setColors({...META.presets[v.theme],...(v.colors||{})});swatch($('swatch'),META.presets[v.theme]);
+  $('form').hidden=false;$('form').scrollIntoView({behavior:'smooth'});
+}
+$('nuevo').onclick=()=>open(null);
+$('cancelar').onclick=()=>{$('form').hidden=true};
+
+$('guardar').onclick=async()=>{
+  const slug=$('f-slug').value.trim().toLowerCase(),err=m=>{$('ferr').textContent=m;$('ferr').hidden=false};
+  if(!$('f-title').value.trim())return err('Escribe el nombre del evento.');
+  if(!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(slug))return err('La dirección debe tener de 3 a 40 letras minúsculas, números o guiones.');
+  if($('f-code').value&&!/^[A-Za-z0-9_-]{1,40}$/.test($('f-code').value))return err('La clave solo puede tener letras, números, guion y guion bajo.');
+  const colors={};if($('f-custom').checked)['p1','p2','gold','bg1','bg2'].forEach(k=>colors[k]=$('c-'+k).value);
+  const body={title:$('f-title').value,kicker:$('f-kicker').value,date:$('f-date').value,emoji:$('f-emoji').value,tagline:$('f-tagline').value,messageTo:$('f-messageTo').value,footer:$('f-footer').value,
+    theme:themeSel.value,colors,retos:$('f-retos').value.split('\n').map(s=>s.trim()).filter(Boolean),code:$('f-code').value,
+    maxFotos:+$('f-maxFotos').value,maxRetos:+$('f-maxRetos').value,maxTotal:+$('f-maxTotal').value,active:$('f-active').checked};
+  $('guardar').disabled=true;
+  const r=await api('/events/'+slug,{method:'PUT',body:JSON.stringify(body)});
+  $('guardar').disabled=false;
+  if(!r.ok){const e=(await r.json().catch(()=>({}))).error;return err({slug:'La dirección no es válida o está reservada.',titulo:'Falta el nombre.',codigo:'La clave tiene caracteres no permitidos.',admin:'Tu sesión venció. Vuelve a entrar.'}[e]||'No se pudo guardar. Inténtalo de nuevo.')}
+  $('form').hidden=true;await load();
+  note('✅ Evento guardado. Ya puedes compartir el enlace o descargar el QR.');window.scrollTo({top:0,behavior:'smooth'});
+};
+
+if(ADM)load().then(e=>{if(e){$('lerr').textContent=e;$('lerr').hidden=false}});
+</script>
+</body>
+</html>
